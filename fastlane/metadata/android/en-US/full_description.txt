@@ -1,0 +1,14 @@
+Java Auto automates the Android Auto Head Unit Server using an Accessibility Service, so you can start, toggle or cycle the server without manually opening Android Auto developer settings each time. It can also auto-launch music and other apps.
+
+Features:
+- Start the head unit server on app launch
+- Quick Settings tile for one-tap control
+- Notification controls
+- Broadcast intents for Tasker, MacroDroid or ADB (cycle, ensure on, toggle)
+- Keep screen awake and auto-close settings options
+- Adjustable cycle delay
+- Auto-launch music and other apps
+
+Setup: unlock Android Auto developer mode, allow restricted settings for Java Auto (Android 13-15), then enable the Java Auto Accessibility Service.
+
+Java Auto is not affiliated with Google or Android Auto. The Accessibility Service is used only to automate the Head Unit Server controls in Android Auto developer settings.
