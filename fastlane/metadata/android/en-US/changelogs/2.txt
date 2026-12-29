@@ -1,0 +1,1 @@
+Added source code, GPL-3.0 licence and F-Droid listing metadata.
