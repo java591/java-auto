@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Java Auto</string>
+    <string name="tile_label">Head Unit Server</string>
+    <string name="accessibility_service_label">Java Auto Automation</string>
+    <string name="accessibility_service_description">Automates Android Auto settings to start, toggle, or cycle the Head Unit Server. Only active briefly after you trigger an action.</string>
+</resources>
