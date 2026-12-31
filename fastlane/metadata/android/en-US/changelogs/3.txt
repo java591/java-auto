@@ -1,0 +1,1 @@
+Accessibility service stays connected: crash-guarded event handling, Enabled & Connected / Enabled (Not Running) status, and Unrestricted Battery + App Info shortcuts so Android/Samsung battery killers do not disable it.

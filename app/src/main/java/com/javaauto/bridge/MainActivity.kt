@@ -1,12 +1,15 @@
 package com.javaauto.bridge
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.widget.ArrayAdapter
 import android.widget.Toast
@@ -62,6 +65,14 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
+        binding.btnDisableBatteryOpt.setOnClickListener {
+            openBatteryOptimizationSettings()
+        }
+
+        binding.btnAppInfo.setOnClickListener {
+            openAppInfoSettings()
+        }
+
         binding.btnCycle.setOnClickListener {
             autoToggleHandler.removeCallbacks(autoToggleRunnable)
             runCommand(AutomationCommand.CYCLE)
@@ -77,6 +88,9 @@ class MainActivity : AppCompatActivity() {
 
         HeadUnitAccessibilityService.onLogUpdated = { lines ->
             renderLogs(lines)
+        }
+        HeadUnitAccessibilityService.onConnectionChanged = {
+            refreshServiceStatus()
         }
         renderLogs(HeadUnitAccessibilityService.getLogs())
     }
@@ -286,6 +300,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         autoToggleHandler.removeCallbacksAndMessages(null)
         HeadUnitAccessibilityService.onLogUpdated = null
+        HeadUnitAccessibilityService.onConnectionChanged = null
         super.onDestroy()
     }
 
@@ -305,15 +320,57 @@ class MainActivity : AppCompatActivity() {
     private fun runCommand(command: AutomationCommand) {
         val service = HeadUnitAccessibilityService.instance
         if (service == null) {
-            Toast.makeText(
-                this,
-                "Enable Accessibility Service first",
-                Toast.LENGTH_SHORT
-            ).show()
+            val enabledInSettings = HeadUnitAccessibilityService.isServiceEnabled(this)
+            val msg = if (enabledInSettings) {
+                "Service enabled but stopped — toggle it Off/On and set Battery to Unrestricted"
+            } else {
+                "Enable Accessibility Service first"
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
         service.trigger(command)
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val pm = getSystemService(PowerManager::class.java) ?: return true
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun openBatteryOptimizationSettings() {
+        if (isIgnoringBatteryOptimizations()) {
+            openAppInfoSettings()
+            return
+        }
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+            )
+            return
+        } catch (_: Exception) {
+            // Fall through to general list / app info
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (_: Exception) {
+            openAppInfoSettings()
+        }
+    }
+
+    private fun openAppInfoSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+            )
+        } catch (_: Exception) {
+            Toast.makeText(this, "Open Settings → Apps → Java Auto", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun queryInstalledApps(): List<Pair<String, String>> {
@@ -528,18 +585,43 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshServiceStatus() {
         val enabled = HeadUnitAccessibilityService.isServiceEnabled(this)
-        if (enabled) {
-            binding.tvServiceStatus.text = "Accessibility Service: Enabled"
-            binding.tvServiceStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
-            binding.tvServiceHint.text = if (prefs.autoRunToggle && !autoToggleFired) {
-                "Auto-run ready (${prefs.getAutoRunCommand().displayName} in ${prefs.autoRunDelaySec}s)..."
-            } else {
-                "Ready to check & automate Android Auto Head Unit Server."
+        val connected = HeadUnitAccessibilityService.instance != null
+        val unrestricted = isIgnoringBatteryOptimizations()
+
+        when {
+            enabled && connected -> {
+                binding.tvServiceStatus.text = "Accessibility Service: Enabled & Connected"
+                binding.tvServiceStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
+                binding.tvServiceHint.text = if (prefs.autoRunToggle && !autoToggleFired) {
+                    "Auto-run ready (${prefs.getAutoRunCommand().displayName} in ${prefs.autoRunDelaySec}s)..."
+                } else {
+                    "Connected and ready to automate Android Auto Head Unit Server."
+                }
             }
+            enabled && !connected -> {
+                binding.tvServiceStatus.text = "Accessibility Service: Enabled (Not Running)"
+                binding.tvServiceStatus.setTextColor(ContextCompat.getColor(this, R.color.status_warn))
+                binding.tvServiceHint.text =
+                    "Android stopped or disconnected the service (common with Battery Optimization or after reinstalling). Set Battery to Unrestricted, then toggle the service Off and back On."
+            }
+            else -> {
+                binding.tvServiceStatus.text = "Accessibility Service: Disabled"
+                binding.tvServiceStatus.setTextColor(ContextCompat.getColor(this, R.color.status_warn))
+                binding.tvServiceHint.text =
+                    "Enable this service in Accessibility Settings. If blocked or turned off after sideloading, tap App Info → ⋮ → Allow restricted settings first."
+            }
+        }
+
+        if (unrestricted) {
+            binding.btnDisableBatteryOpt.text = "Battery: Unrestricted"
+            binding.btnDisableBatteryOpt.setTextColor(ContextCompat.getColor(this, R.color.accent_blue_soft))
+            binding.btnDisableBatteryOpt.strokeColor =
+                ContextCompat.getColorStateList(this, R.color.accent_blue_border)
         } else {
-            binding.tvServiceStatus.text = "Accessibility Service: Disabled"
-            binding.tvServiceStatus.setTextColor(ContextCompat.getColor(this, R.color.status_warn))
-            binding.tvServiceHint.text = "Enable this service in Android Accessibility Settings to allow automation."
+            binding.btnDisableBatteryOpt.text = "Unrestricted Battery"
+            binding.btnDisableBatteryOpt.setTextColor(ContextCompat.getColor(this, R.color.brand_primary_light))
+            binding.btnDisableBatteryOpt.strokeColor =
+                ContextCompat.getColorStateList(this, R.color.brand_primary)
         }
     }
 

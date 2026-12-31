@@ -29,8 +29,9 @@ Follow these steps once on your Android device:
 1. **Unlock Android Auto developer mode** — open Android Auto settings, tap Version repeatedly until developer mode is enabled, then enable the head unit server option in developer settings.
 2. **Install the APK** from Releases (or build it yourself, see below).
 3. **Allow restricted settings** (Android 13–15) — in App info for Java Auto, allow restricted settings so the Accessibility Service can be enabled.
-4. **Enable the Accessibility Service** — Settings → Accessibility → Installed apps → Java Auto → On.
-5. **Verify** — open Java Auto and check Start, Toggle and Cycle all work.
+4. **Set battery to Unrestricted** — in App info → Battery, choose Unrestricted (on Samsung, also add Java Auto to **Never sleeping apps**) so Android does not kill and disable the Accessibility Service. Java Auto also has **Unrestricted Battery** and **App Info** shortcuts on its Accessibility status card.
+5. **Enable the Accessibility Service** — Settings → Accessibility → Installed apps → Java Auto → On. After installing an updated APK, toggle the service **Off** and back **On** once so it binds cleanly, and avoid force-stopping the app.
+6. **Verify** — open Java Auto and check it shows **Enabled & Connected**, then check Start, Toggle and Cycle all work.
 
 ### Granting Accessibility via ADB (optional)
 
